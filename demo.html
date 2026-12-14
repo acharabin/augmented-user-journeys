@@ -1,0 +1,401 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journey Lab</title>
+<style>
+:root{font-family:Inter,system-ui,sans-serif;color:#e8ecf7;background:#0c1020;color-scheme:dark;--card:#141a2d;--line:#29334c;--muted:#a6b1ca;--accent:#a7f2d1}
+*{box-sizing:border-box}body{margin:0}header,main{max-width:1440px;margin:auto;padding:24px clamp(16px,4vw,58px)}header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}h1,h2,p{margin:0}h1{font-size:1.32rem;letter-spacing:-.04em}h2{font-size:1.03rem;letter-spacing:-.02em}small,.muted{color:var(--muted)}button,select,input{font:inherit;border:1px solid var(--line);border-radius:8px;background:#101629;color:inherit;padding:9px 12px;min-width:0}button{cursor:pointer}button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.44;cursor:default}.primary{background:var(--accent);color:#112920;border-color:transparent;font-weight:700}.panel{padding:20px;background:var(--card);border:1px solid var(--line);border-radius:15px;min-width:0}.heading,.row,.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.heading{justify-content:space-between;margin-bottom:15px}.controls{margin-bottom:16px}.controls label,.field{display:grid;gap:5px;color:var(--muted);font-size:.81rem}.controls select{max-width:100%}.dashboard{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:16px}.column{display:grid;align-content:start;gap:16px}#query{flex:1}.search{display:flex;gap:8px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}.product{border:1px solid var(--line);padding:11px;border-radius:10px;background:#101629;min-width:0}.product p{font: .78rem ui-monospace,monospace;margin:0 0 4px}.product small{display:block;font-size:.72rem;margin-bottom:9px}.product button{padding:5px 7px;font-size:.72rem}.ghost{color:var(--accent)}#actions{display:grid;gap:7px;margin:12px 0 15px}.bar{display:grid;grid-template-columns:106px 1fr 56px;align-items:center;gap:8px;font-size:.78rem}.track{height:5px;border-radius:9px;background:#28334c;overflow:hidden}.fill{height:100%;background:#a7f2d1}.value{text-align:right;font-variant-numeric:tabular-nums}#candidate{width:100%;margin:5px 0 10px}#vector{display:flex;gap:3px;height:80px;align-items:stretch;margin:8px 0 13px;background:linear-gradient(transparent 49%,#34415c 49%,#34415c 51%,transparent 51%)}.coordinate{position:relative;flex:1}.coordinate i{position:absolute;left:0;right:0;border-radius:3px;background:#a7f2d1}.coordinate i.negative{background:#af9cf7}#timeline{list-style:none;padding:0;margin:0;max-height:270px;overflow:auto}#timeline li{display:flex;gap:9px;align-items:baseline;padding:8px 0;border-top:1px solid var(--line);font-size:.82rem}#timeline li span:nth-child(2){overflow-wrap:anywhere;color:var(--muted)}#timeline time{margin-left:auto;color:var(--muted);white-space:nowrap}.status{min-height:1.4em;color:#ffb8a8;margin:0 0 9px}.engine{font-size:.76rem;color:var(--accent);text-align:right}#selection{overflow-wrap:anywhere;margin-bottom:10px}#sessionState{margin-left:auto}.field select{width:100%}@media(max-width:900px){.dashboard{grid-template-columns:1fr}}@media(max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:14px}.controls{align-items:end}}
+</style>
+<style>
+#status:empty{display:none} .controls{align-items:end}
+.catalog-choice{font-size:.8rem}.suggestions{margin-top:10px}.suggestions[hidden]{display:none}.suggestions button{font-size:.74rem;padding:5px 8px}
+.product.photo{padding:0;overflow:hidden}.product-copy{padding:10px}.product.photo p{font:600 .87rem/1.3 system-ui,sans-serif}
+.product-photo{aspect-ratio:1;background:#ded8d4 url('/assets/photo-catalog.png') no-repeat;background-size:300% 200%}
+.candidate-photo{width:92px;margin:0 0 10px;border-radius:8px}.candidate-photo[hidden]{display:none}
+#productDetail{width:min(440px,calc(100% - 32px));border:1px solid var(--line);border-radius:15px;padding:16px;background:var(--card);color:inherit}
+#productDetail::backdrop{background:#070a13c9}#productDetail .product-photo{border-radius:8px;width:min(100%,340px);margin:auto}
+#productDetail p{margin:10px 0}#cartItems{display:block;margin:-4px 0 10px}
+#graphSeed{display:block;margin-top:10px;color:var(--muted)}#graphSeed[hidden]{display:none}
+.product.featured{grid-column:1/-1;display:grid;grid-template-columns:minmax(116px,34%) minmax(0,1fr);padding:0;overflow:hidden;align-items:center}
+.featured .product-copy{padding:clamp(12px,3vw,26px)}.featured img{width:100%;height:100%;min-height:160px;object-fit:contain;background:#ded8d4}
+.featured p{font:650 clamp(1rem,3vw,1.5rem)/1.15 system-ui,sans-serif}.featured .description{margin:7px 0 12px}
+.featured button{padding:8px 10px}.product-photo.seed-photo{background-size:cover;background-position:center}
+#cartItems:empty{display:none}.store-heading{margin-bottom:12px}
+</style>
+</head>
+<body>
+<header><h1>Journey Lab</h1><span class="engine" id="engine">Loading model</span></header>
+<main>
+<div class="controls">
+<label>User journey<select id="user"><option value="">New demo user</option></select></label>
+<label>Custom user ID<input id="custom" placeholder="Enter an ID"></label>
+<button id="loadUser">Load user</button>
+<label>Idle time before start (min)<input id="idle" type="number" min="0" max="1000000" step="any" placeholder="Use clock time"></label>
+<button id="session" class="primary">Start session</button>
+<button id="reset">Reset simulation</button>
+<small id="sessionState"></small>
+</div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="dashboard">
+<div class="column">
+<section class="panel">
+<div class="heading store-heading"><h2>Storefront</h2><div class="row"><select class="catalog-choice" id="catalogScope" aria-label="Storefront catalog"><option value="graph">Seeded catalog</option><option value="photo">Fictional photo catalog</option><option value="reference">Coveo reference catalog</option></select><button id="checkout">Checkout (0)</button></div></div>
+<small id="cartItems"></small>
+<form id="search" class="search"><input id="query" aria-label="Search catalog" placeholder="Search products"><button>Search</button></form>
+<div class="row suggestions" id="suggestions"></div>
+<small id="graphSeed" hidden></small>
+<div id="products" class="grid"></div>
+<div class="heading"><small id="catalogCount"></small><div class="row"><button id="prev">Previous</button><button id="next">Next</button></div></div>
+</section>
+<section class="panel"><div class="heading"><h2>Journey history</h2><small id="eventCount"></small></div><ol id="timeline"></ol></section>
+</div>
+<div class="column">
+<section class="panel">
+<div class="heading"><h2>Next event</h2></div>
+<div class="controls">
+<label>Action<select id="category"><option value="">Any action</option></select></label>
+<label>Prediction mode<select id="mode"><option value="catalog">Seeded catalog</option><option value="hypothesis">Hypothetical metadata</option></select></label>
+</div>
+<div id="actions" aria-label="Next action probabilities"></div>
+<label class="field">Ranked predictions<select id="candidate"></select></label>
+<div id="candidatePhoto" class="product-photo candidate-photo" role="img" hidden></div>
+<p id="selection" class="muted"></p>
+<button class="primary" id="apply">Apply selected event</button>
+</section>
+<section class="panel">
+<div class="heading"><h2>User query vector</h2><small id="delta"></small></div>
+<div id="vector" role="img" aria-label="First 32 coordinates of the user query vector"></div>
+<small id="norm"></small>
+</section>
+</div>
+</div>
+</main>
+<dialog id="productDetail" aria-labelledby="detailName">
+<div class="heading"><h2 id="detailName"></h2><form method="dialog"><button aria-label="Close product details">Close</button></form></div>
+<div id="detailPhoto" class="product-photo" role="img"></div>
+<p id="detailDescription"></p>
+<div class="heading"><small id="detailMeta"></small><button id="detailCart" class="primary">Add to cart</button></div>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const names = {session_start:'Session start',browse:'Browse',search:'Search',click:'Click product',add_to_cart:'Add to cart',remove_from_cart:'Remove from cart',purchase:'Purchase',session_end:'Session end'};
+let user = '', events = [], state, cart = new Set(), busy = false, offset = 0, query = '', catalog;
+let lastEdit = null;
+const number = new Intl.NumberFormat();
+const dollars = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+const percent = value => (value * 100).toFixed(value < .01 ? 2 : 1) + '%';
+const short = id => id.slice(0, 8).toUpperCase();
+function elapsed(seconds) {
+  if (seconds >= 86400) return (seconds / 86400).toFixed(1) + 'd';
+  if (seconds >= 3600) return (seconds / 3600).toFixed(1) + 'h';
+  if (seconds >= 60) return Number((seconds / 60).toFixed(1)) + 'm';
+  return Number(seconds.toFixed(1)) + 's';
+}
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+async function api(path, body) {
+  const response = await fetch(path, body === undefined ? {} : {
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'Request failed.');
+  return result;
+}
+async function run(work) {
+  if (busy) return;
+  busy = true;
+  $('status').textContent = '';
+  $('user').disabled = $('category').disabled = $('mode').disabled = true;
+  try { await work(); }
+  catch (error) { $('status').textContent = error.message; }
+  finally { busy = false; $('user').disabled = $('category').disabled = $('mode').disabled = false; }
+}
+function newEvent(action, metadata = {}, gap) {
+  const latest = state.latest;
+  const clock = Date.now();
+  const liveTime = lastEdit === null ? Math.max(clock, latest ?? 0) : latest + Math.max(0, clock - lastEdit);
+  const at = gap === undefined ? liveTime :
+    (latest ?? Date.now()) + gap * 1000;
+  return {...metadata,action,at};
+}
+async function refresh(additions = events, nextUser = user) {
+  const request = {user_id:nextUser,events:additions,category:$('category').value,
+    mode:$('mode').value,scope:$('catalogScope').value};
+  let result = await api('/api/predict',request);
+  if (request.category && !result.allowed.includes(request.category)) {
+    $('category').value = '';
+    result = await api('/api/predict',{...request,category:''});
+  }
+  state = result;
+  events = additions;
+  user = nextUser;
+  renderState();
+}
+async function add(action, metadata, gap) {
+  await refresh([...events,newEvent(action,metadata,gap)]);
+  lastEdit = Date.now();
+}
+function renderState() {
+  const active = state.allowed.includes('browse');
+  $('engine').textContent = state.engine.replace(/^Pretrained GPT-2/, 'Fine-tuned GPT-2');
+  $('session').textContent = active ? 'End session' : 'Start session';
+  $('sessionState').textContent = active ? 'Session active' : 'Session closed';
+  $('idle').disabled = active || state.latest === null;
+  $('eventCount').textContent = state.total > state.events.length ?
+    'Latest ' + state.events.length + ' of ' + number.format(state.total) :
+    number.format(state.total) + ' events';
+  $('actions').replaceChildren(...state.actions.map(item => {
+    const row = node('div',undefined,'bar'), track = node('div',undefined,'track');
+    const fill = node('div',undefined,'fill');
+    fill.style.width = percent(item.probability);
+    track.append(fill);
+    row.append(node('span',names[item.action]),track,node('span',percent(item.probability),'value'));
+    return row;
+  }));
+  $('candidate').replaceChildren(...state.candidates.map((item,index) =>
+    new Option([percent(item.probability),names[item.action],item.label].filter(Boolean).join(' · '),index)));
+  showCandidate();
+  $('timeline').replaceChildren(...[...state.events].reverse().map(event => {
+    const item = node('li');
+    const detail = event.synthetic_id || event.text || (event.items?.length && event.items.map(productLabel).join(', ')) ||
+      (event.page && 'Page ' + event.page.slice(0, 14)) || (event.query && 'Query vector') || '';
+    item.append(node('strong',names[event.action]),node('span',detail),
+      node('time',event.gap === null ? 'Gap unknown' : '+' + elapsed(event.gap)));
+    return item;
+  }));
+  const displayed = state.profile.slice(0,32);
+  const max = Math.max(...displayed.map(Math.abs),.001);
+  $('vector').replaceChildren(...displayed.map((value,index) => {
+    const wrapper = node('div',undefined,'coordinate'), bar = node('i');
+    const edge = value < 0 ? 'top' : 'bottom';
+    bar.style[edge] = '50%';
+    bar.style.height = Math.abs(value) / max * 49 + '%';
+    if (value < 0) bar.classList.add('negative');
+    wrapper.title = 'Coordinate ' + (index + 1) + ' = ' + value.toFixed(4);
+    wrapper.append(bar);
+    return wrapper;
+  }));
+  $('delta').textContent = 'Last event change ' + state.delta.toFixed(3);
+  $('norm').textContent = 'First 32 coordinates · vector norm ' + state.norm.toFixed(3);
+  renderProducts();
+}
+function showCandidate() {
+  const item = state.candidates[$('candidate').value];
+  $('apply').disabled = !item;
+  const picture = $('candidatePhoto');
+  picture.hidden = item?.tile == null;
+  if (!picture.hidden) setPhoto(picture,item.tile,item.label);
+  $('selection').title = item?.items?.join(', ') || '';
+  $('selection').textContent = item ? [
+    item.gap === null ? 'Uses session start time' : '+' + elapsed(item.gap),
+    item.prototype ? 'Vector ' + item.prototype.slice(0, 4).map(x => x.toFixed(3)).join(', ') + ', …' : ''
+  ].filter(Boolean).join(' · ') : 'No events available for this action.';
+}
+function productLabel(id) {
+  return state.item_labels?.[id] || short(id);
+}
+function setPhoto(element, tile, name) {
+  element.style.backgroundPosition = ((tile % 3) * 50) + '% ' + (Math.floor(tile / 3) * 100) + '%';
+  element.setAttribute('aria-label',name + ' demonstration photo');
+}
+function showDetails(product) {
+  $('detailName').textContent = product.name;
+  const photo = product.tile != null;
+  const illustration = product.id === catalog.graph_seed?.sku ? catalog.graph_seed.image : '';
+  const picture = $('detailPhoto');
+  picture.hidden = !photo && !illustration;
+  picture.classList.toggle('seed-photo',Boolean(illustration));
+  picture.style.backgroundImage = illustration ? 'url(' + illustration + ')' : '';
+  picture.style.backgroundPosition = '';
+  if (illustration) picture.setAttribute('aria-label',product.name + ' illustration');
+  if (photo) setPhoto(picture,product.tile,product.name);
+  const mapping = product.mapping;
+  let description = product.description || mapping?.description || '';
+  if (mapping?.status === 'mapped') {
+    description = 'Fictional alias connected to the seed through ' + mapping.hops + ' search links. ' +
+      'The last link has ' + mapping.co_clicks + ' co-clicks and ' +
+      mapping.shown_with_click + ' shared result lists with one item clicked.';
+  } else if (mapping?.status === 'unlinked') {
+    description = 'No observed search path from the seed in this sample.';
+  }
+  $('detailDescription').textContent = description;
+  const price = photo ? dollars.format(product.price) :
+    (product.price == null ? '' : 'Price bucket ' + product.price);
+  $('detailMeta').textContent = [photo ? product.id : short(product.id),price].filter(Boolean).join(' · ');
+  const button = $('detailCart');
+  button.disabled = !state.allowed.includes('add_to_cart');
+  button.textContent = cart.has(product.id) ? 'Remove from cart' : 'Add to cart';
+  button.onclick = () => run(async () => {
+    const action = cart.has(product.id) ? 'remove_from_cart' : 'add_to_cart';
+    await add(action,{items:[product.id],page:'/products/' + product.id});
+    updateCart(action,[product.id]);
+    $('productDetail').close();
+  });
+  $('productDetail').showModal();
+}
+async function products() {
+  const scope = $('catalogScope').value;
+  catalog = await api('/api/products',{query,offset,scope});
+  if (scope !== catalog.scope) {
+    $('catalogScope').querySelector('[value="' + scope + '"]').disabled = true;
+    $('catalogScope').value = catalog.scope;
+  }
+  renderProducts();
+}
+function renderProducts() {
+  if (!catalog || !state) return;
+  const active = state.allowed.includes('browse');
+  const photo = catalog.scope === 'photo';
+  const graph = catalog.scope === 'graph';
+  $('mode').options[0].textContent = photo ? 'Photo catalog' : (graph ? 'Seeded catalog' : 'Reference catalog');
+  $('query').placeholder = photo ? 'Search trail shoes, packs or drinkware' :
+    (graph ? 'Search fictional label, SKU or category hash' : 'Search SKU, category hash or price bucket');
+  $('catalogCount').textContent = number.format(catalog.total) + (photo ? ' fictional products · Generated photos' : ' reference products');
+  $('graphSeed').hidden = !graph;
+  $('graphSeed').textContent = graph ? 'Fictional product labels follow observed search links.' : '';
+  $('products').replaceChildren(...catalog.products.map(product => {
+    const mapping = product.mapping;
+    const featured = mapping?.status === 'seed' && Boolean(catalog.graph_seed?.image);
+    const card = node('article',undefined,featured ? 'product featured' : (photo ? 'product photo' : 'product'));
+    const buttons = node('div',undefined,'row');
+    const copy = photo || featured ? node('div',undefined,'product-copy') : card;
+    if (featured) {
+      const image = node('img');
+      image.src = catalog.graph_seed.image;
+      image.alt = 'Illustration of the ' + product.name;
+      card.append(image,copy);
+      copy.append(node('small','Fictional seed · Generated illustration'));
+    } else if (photo) {
+      const picture = node('div',undefined,'product-photo');
+      picture.setAttribute('role','img');
+      setPhoto(picture,product.tile,product.name);
+      card.append(picture,copy);
+    }
+    const evidence = graph ? ({
+      seed:'Seed product',
+      mapped:mapping.hops + (mapping.hops === 1 ? ' link' : ' links') + ' from seed · ' +
+        (mapping.hops - mapping.result_only_links) + ' co-click links',
+      unlinked:'Unlinked SKU'
+    })[mapping.status] : '';
+    copy.append(node('p',product.name),node('small',featured ? mapping.description : evidence || (photo ? [
+      product.category,dollars.format(product.price)
+    ].join(' · ') : [
+      product.category ? 'Group ' + product.category : '',product.price === null ? '' : 'Price bucket ' + product.price
+    ].filter(Boolean).join(' · ') || 'Catalog metadata unavailable')));
+    if (featured) copy.lastChild.classList.add('description');
+    const addButton = cart.has(product.id) ? ['Remove','remove_from_cart'] : ['Add','add_to_cart'];
+    const controls = featured ? [['View product','click'],addButton] :
+      [['Browse','browse'],[photo || graph ? 'View' : 'Click','click'],addButton];
+    for (const [label,action] of controls) {
+      const button = node('button',label,featured && action === 'click' ? 'primary' :
+        (action === 'add_to_cart' ? 'ghost' : ''));
+      const showProductDetails = (photo || graph) && (action === 'browse' || action === 'click');
+      button.disabled = !active && !showProductDetails;
+      button.onclick = () => run(async () => {
+        if (active) {
+          await add(action,{items:[product.id],page:'/products/' + product.id});
+          updateCart(action,[product.id]);
+        }
+        if (showProductDetails) showDetails(product);
+      });
+      buttons.append(button);
+    }
+    copy.append(buttons);
+    return card;
+  }));
+  if (!catalog.products.length) $('products').append(node('p','No matches.','muted'));
+  $('prev').disabled = offset === 0;
+  $('next').disabled = offset + 12 >= catalog.total;
+  $('checkout').disabled = !active || !cart.size;
+  $('checkout').textContent = 'Checkout (' + cart.size + ')';
+  $('cartItems').textContent = [...cart].map(productLabel).join(' · ');
+  $('suggestions').hidden = !photo;
+}
+function updateCart(action, ids = []) {
+  for (const id of ids) {
+    if (action === 'add_to_cart') cart.add(id);
+    if (action === 'purchase' || action === 'remove_from_cart') cart.delete(id);
+  }
+  renderProducts();
+}
+async function switchUser(id) {
+  await refresh([],id);
+  lastEdit = null;
+  cart = new Set();
+  query = '';
+  offset = 0;
+  $('query').value = '';
+  await products();
+}
+$('user').onchange = () => run(async () => { await switchUser($('user').value); $('custom').value = ''; });
+$('loadUser').onclick = () => run(async () => {
+  const id = $('custom').value.trim();
+  await switchUser(id);
+  if (![...$('user').options].some(option => option.value === id)) $('user').add(new Option(id,id));
+  $('user').value = id;
+});
+function idleGap() {
+  return $('idle').disabled || $('idle').value === '' ? undefined : Number($('idle').value) * 60;
+}
+$('session').onclick = () => run(() => {
+  if (state.allowed.includes('browse')) return add('session_end');
+  if (!$('idle').reportValidity()) return;
+  return add('session_start',{},idleGap());
+});
+$('reset').onclick = () => run(() => switchUser(user));
+$('category').onchange = $('mode').onchange = () => run(() => refresh());
+$('catalogScope').onchange = () => run(async () => {
+  query = $('query').value = '';
+  offset = 0;
+  await products();
+  await refresh();
+});
+$('candidate').onchange = showCandidate;
+$('apply').onclick = () => run(async () => {
+  const item = state.candidates[$('candidate').value];
+  const {action,gap,probability,label,tile,...metadata} = item;
+  if (action === 'session_start' && !$('idle').reportValidity()) return;
+  await add(action,metadata,action === 'session_start' ? idleGap() ?? gap ?? undefined : gap);
+  updateCart(action,item.items);
+});
+$('search').onsubmit = event => {
+  event.preventDefault();
+  run(async () => {
+    const text = $('query').value.trim();
+    if (state.allowed.includes('search')) await add('search',{text});
+    query = text;
+    offset = 0;
+    await products();
+  });
+};
+for (const query of ['Waterproof trail shoes','Hiking backpacks','Insulated drinkware']) {
+  const chip = node('button',query);
+  chip.onclick = () => {
+    $('query').value = query;
+    $('search').requestSubmit();
+  };
+  $('suggestions').append(chip);
+}
+$('prev').onclick = () => run(async () => { offset -= 12; await products(); });
+$('next').onclick = () => run(async () => { offset += 12; await products(); });
+$('checkout').onclick = () => run(async () => {
+  await add('purchase',{items:[...cart]});
+  cart.clear();
+  renderProducts();
+});
+for (const [action,label] of Object.entries(names)) $('category').add(new Option(label,action));
+run(async () => {
+  const users = await api('/api/users');
+  for (const row of users) $('user').add(new Option(row.label + ' · ' + row.count + ' events',row.id));
+  await refresh();
+  await products();
+});
+</script>
+</body>
+</html>

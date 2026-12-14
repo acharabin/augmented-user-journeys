@@ -1,0 +1,5 @@
+.deps/
+__pycache__/
+artifacts/
+.venv/
+/SIGIR-ecom-data-challenge/

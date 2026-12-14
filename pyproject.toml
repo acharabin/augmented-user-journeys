@@ -1,0 +1,9 @@
+[project]
+name = "user-journey-model"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=1.26,<3",
+    "torch==2.8.0",
+    "transformers==4.57.1",
+]

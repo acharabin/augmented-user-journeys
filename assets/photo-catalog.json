@@ -1,0 +1,32 @@
+[
+  {
+    "id": "DEMO-RIDGEWAY", "anchor": "21e28c388fff4789d3c733d1dcfdba5122a30149792b277ee38213fa93e9d496",
+    "name": "Ridgeway Trail Runner", "category": "Trail shoes", "price": 129, "tile": 0,
+    "description": "Moss green waterproof trail shoe with a grippy lugged sole."
+  },
+  {
+    "id": "DEMO-SANDSTONE", "anchor": "b77d04e13896ab07e8f651e9ec792a1ad52a7fbf6c4dc81878b18e4cea958364",
+    "name": "Sandstone Trail Runner", "category": "Trail shoes", "price": 109, "tile": 1,
+    "description": "Lightweight sandstone trail shoe with breathable mesh and a navy toe guard."
+  },
+  {
+    "id": "DEMO-ALPINE24", "anchor": "3dc20382409ecc666ce693d05d25cd30d8e69f88c2dd27c4bfee2fc9bf669e7f",
+    "name": "Alpine 24L Pack", "category": "Hiking backpacks", "price": 89, "tile": 2,
+    "description": "Olive 24-liter hiking backpack with a padded harness and external bungee."
+  },
+  {
+    "id": "DEMO-EMBER16", "anchor": "89de020ffec180863b0434d856c761d106c6134efc959a0a8ad54a98dadb4fbc",
+    "name": "Ember 16L Daypack", "category": "Hiking backpacks", "price": 65, "tile": 3,
+    "description": "Clay red 16-liter day hiking backpack for short trips."
+  },
+  {
+    "id": "DEMO-TIDELINE", "anchor": "67c9c006eff1be394e992acc3b495e9e5936fadb5f561bf803310e45d73a802e",
+    "name": "Tideline Insulated Bottle", "category": "Drinkware", "price": 34, "tile": 4,
+    "description": "Dark teal insulated stainless steel water bottle with a carry-loop cap."
+  },
+  {
+    "id": "DEMO-CAMPFIRE", "anchor": "96a682a6e8b5e43d8074e0771629e00f02dad83403fba82b074750d3e6a747f3",
+    "name": "Campfire Travel Mug", "category": "Drinkware", "price": 28, "tile": 5,
+    "description": "Cream insulated travel mug with a handle and a clear sip lid."
+  }
+]
