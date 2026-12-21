@@ -27,21 +27,83 @@ The demo replaces the original text-token embeddings and vocabulary head with re
 
 ## Evaluation design
 
-The experiment varies event-token embeddings and autoregressive transformer weights independently. Each cell reports next-action accuracy / exact event accuracy after 100 training steps with a shared 128-token vocabulary.
+The experiment varies event-token embeddings and autoregressive transformer weights independently. Each cell reports next-action accuracy after 100 training steps with a shared 128-token vocabulary.
 
 | Event-token initialization | Pretrained DistilGPT2 | Transformer from scratch |
 | --- | ---: | ---: |
-| Random | **62.78% / 0.00%** | 60.41% / 0.00% |
-| Transition matching | 61.01% / 0.00% | 61.70% / 0.00% |
-| Language matching | 62.39% / 0.00% | 61.60% / 0.00% |
+| Random | **62.78%** | 60.41% |
+| Transition-based token projection | 61.01% | 61.70% |
+| Touchpoint language projection | 62.39% | 61.60% |
 
 - **Random** initializes new journey-token embeddings from scratch.
-- **Transition matching** transfers pretrained token vectors selected by matching language-model next-token probabilities to observed journey transitions. See [transition matching](#transition-matched-action-initialization).
-- **Language matching** transfers averaged pretrained token vectors from descriptive event phrases. See [language-initialized action embeddings](#language-initialized-action-embeddings).
+- **Transition-based token projection** transfers pretrained token vectors selected by matching language-model next-token probabilities to observed journey transitions. See [transition-based initialization](#transition-based-initialization-details).
+- **Touchpoint language projection** transfers averaged pretrained token vectors from descriptive event phrases. See [language-initialized action embeddings](#language-initialization-details).
 
-The preferred approach in this pilot is **pretrained transformer weights with random event-token embeddings**, which achieved the highest next-action accuracy on 1,013 held-out targets. Exact event accuracy was zero across all six runs on 267 SKU-bearing events.
+### Touchpoint language projection
 
-**Next step.** Evaluate these initialization strategies on a more capable pretrained model and a dataset with richer semantic signal, such as natural-language searches, product descriptions and meaningful event metadata. The anonymized Coveo identifiers limit the information available for language matching. The eight-action transition experiment showed a Pearson correlation of 0.687 between observed and matched language-model transition probabilities in the first token pool (compared with -0.283 for the shuffled assignment, across the 64 matrix entries). This measures transition alignment on the fitted training matrix. The held-out results motivate testing whether richer semantics and stronger autoregressive representations improve both action and exact event prediction.
+Represent each touchpoint using a descriptive phrase. Average its pretrained token embeddings and copy the resulting vector into the corresponding journey-token embedding. The illustration uses hypothetical cosine similarities to show how relative semantic proximity may carry into the new embedding table.
+
+```mermaid
+flowchart LR
+    subgraph L["Pretrained language embeddings"]
+        direction TB
+        W1["browse a product"]
+        W2["click a product"]
+        W3["complete a purchase"]
+        W1 <-->|"cos 0.85"| W2
+        W2 <-->|"cos 0.40"| W3
+        W1 <-->|"cos 0.25"| W3
+    end
+    subgraph J["Journey token embeddings"]
+        direction TB
+        T1["BROWSE"]
+        T2["CLICK"]
+        T3["PURCHASE"]
+        T1 <-->|"cos 0.85"| T2
+        T2 <-->|"cos 0.40"| T3
+        T1 <-->|"cos 0.25"| T3
+    end
+    W1 -->|copy vector| T1
+    W2 -->|copy vector| T2
+    W3 -->|copy vector| T3
+```
+
+### Transition-based token projection
+
+Select pretrained language tokens whose next-token probabilities resemble the observed touchpoint transitions, then copy their input embeddings into the journey vocabulary. The probabilities below are illustrative. The implemented objective minimizes prevalence-weighted squared error across transition probabilities.
+
+```mermaid
+flowchart LR
+    subgraph L["Language token transitions"]
+        direction TB
+        W1["token A"]
+        W2["token B"]
+        W3["token C"]
+        W1 -->|"P = 0.75"| W2
+        W2 -->|"P = 0.40"| W3
+        W1 -->|"P = 0.10"| W3
+    end
+    subgraph J["Observed journey transitions"]
+        direction TB
+        T1["BROWSE"]
+        T2["CLICK"]
+        T3["PURCHASE"]
+        T1 -->|"P = 0.70"| T2
+        T2 -->|"P = 0.45"| T3
+        T1 -->|"P = 0.10"| T3
+    end
+    W1 -. copy embedding .-> T1
+    W2 -. copy embedding .-> T2
+    W3 -. copy embedding .-> T3
+```
+
+The preferred approach in this pilot is **pretrained transformer weights with random event-token embeddings**, which achieved the highest next-action accuracy on 1,013 held-out targets. Exact event prediction remains unresolved, with no correct top-one action-plus-SKU matches across the 267 SKU-bearing targets in any run.
+
+**Limitations and next steps**
+
+- **Transition-based token projection.** The eight-action experiment achieved a Pearson correlation of 0.687 between observed and matched language-model transition probabilities in the first token pool (versus -0.283 for the shuffled assignment across 64 matrix entries). This is an in-sample alignment measure. The matched token initialization did not outperform random embeddings with the pretrained transformer in the scaled experiment. Matching longer event prefixes and validating alignment on unseen journeys could better capture autoregressive behavior.
+- **Touchpoint language projection.** Coveo's anonymized product identifiers and query vectors provide limited semantic information for descriptive phrases. Repeat the experiment with natural-language searches, product descriptions and meaningful event metadata to test whether semantic initialization improves transfer.
+- **Model capacity and evaluation.** Repeat the comparison with a more capable pretrained transformer, larger journey samples, longer training and multiple random seeds. Evaluate action accuracy and product retrieval separately to establish where improvements occur.
 
 ## Run the demo
 
@@ -94,7 +156,7 @@ The initial 200-step comparison used 5,506 extracted sessions and 4,193 catalog 
 
 DistilGPT2 initialization improved next-action accuracy by 1.48 percentage points in this run. Catalog recall was low for both models.
 
-## Transition-matched action initialization
+## Transition-based initialization details
 
 Train-split journeys provide an eight-by-eight table of observed next-action probabilities. The matcher samples three pools of eight GPT-2 IDs from the 512 most probable IDs after the end-of-text token, excluding special tokens. For each ID it takes the model's next-token distribution after a one-token prefix and normalizes it within the pool. It scores all 40,320 assignments by mean squared error, weighted by the number of outgoing journey transitions per action. Actions with no outgoing training transitions have zero weight.
 
@@ -117,7 +179,7 @@ In the first pool, the matched transition MSE was 0.01204 and the shuffled MSE w
 
 This single 100-step comparison found equal action accuracy for the two pretrained token assignments. The matched run had a slightly lower validation loss.
 
-### Language-initialized action embeddings
+### Language initialization details
 
 The language experiment averages the original GPT-2 input vectors for one short phrase per action, such as “search for a product” or “complete a purchase.” The shuffled control assigns the same eight phrase vectors to different actions. Both runs use the same pretrained decoder, journey split, training settings, metadata projections, and randomly initialized prediction heads as the earlier pilot.
 
