@@ -29,73 +29,17 @@ The demo replaces the original text-token embeddings and vocabulary head with re
 
 The experiment varies event-token embeddings and autoregressive transformer weights independently. Each cell reports next-action accuracy after 100 training steps with a shared 128-token vocabulary.
 
-| Event-token initialization | Pretrained DistilGPT2 | Transformer from scratch |
+| Event-token initialization | Random transformer | Pretrained DistilGPT2 |
 | --- | ---: | ---: |
-| Random | **62.78%** | 60.41% |
-| Transition-based token projection | 61.01% | 61.70% |
-| Touchpoint language projection | 62.39% | 61.60% |
+| Random | 60.41% | **62.78%** |
+| Transition-based token projection | 61.70% | 61.01% |
+| Touchpoint language projection | 61.60% | 62.39% |
 
 - **Random** initializes new journey-token embeddings from scratch.
 - **Transition-based token projection** transfers pretrained token vectors selected by matching language-model next-token probabilities to observed journey transitions. See [transition-based initialization](#transition-based-initialization-details).
 - **Touchpoint language projection** transfers averaged pretrained token vectors from descriptive event phrases. See [language-initialized action embeddings](#language-initialization-details).
 
-### Touchpoint language projection
-
-Represent each touchpoint using a descriptive phrase. Average its pretrained token embeddings and copy the resulting vector into the corresponding journey-token embedding. The illustration uses hypothetical cosine similarities to show how relative semantic proximity may carry into the new embedding table.
-
-```mermaid
-flowchart LR
-    subgraph L["Pretrained language embeddings"]
-        direction TB
-        W1["browse a product"]
-        W2["click a product"]
-        W3["complete a purchase"]
-        W1 <-->|"cos 0.85"| W2
-        W2 <-->|"cos 0.40"| W3
-        W1 <-->|"cos 0.25"| W3
-    end
-    subgraph J["Journey token embeddings"]
-        direction TB
-        T1["BROWSE"]
-        T2["CLICK"]
-        T3["PURCHASE"]
-        T1 <-->|"cos 0.85"| T2
-        T2 <-->|"cos 0.40"| T3
-        T1 <-->|"cos 0.25"| T3
-    end
-    W1 -->|copy vector| T1
-    W2 -->|copy vector| T2
-    W3 -->|copy vector| T3
-```
-
-### Transition-based token projection
-
-Select pretrained language tokens whose next-token probabilities resemble the observed touchpoint transitions, then copy their input embeddings into the journey vocabulary. The probabilities below are illustrative. The implemented objective minimizes prevalence-weighted squared error across transition probabilities.
-
-```mermaid
-flowchart LR
-    subgraph L["Language token transitions"]
-        direction TB
-        W1["token A"]
-        W2["token B"]
-        W3["token C"]
-        W1 -->|"P = 0.75"| W2
-        W2 -->|"P = 0.40"| W3
-        W1 -->|"P = 0.10"| W3
-    end
-    subgraph J["Observed journey transitions"]
-        direction TB
-        T1["BROWSE"]
-        T2["CLICK"]
-        T3["PURCHASE"]
-        T1 -->|"P = 0.70"| T2
-        T2 -->|"P = 0.45"| T3
-        T1 -->|"P = 0.10"| T3
-    end
-    W1 -. copy embedding .-> T1
-    W2 -. copy embedding .-> T2
-    W3 -. copy embedding .-> T3
-```
+![Illustration of touchpoint language projection and transition-based token projection](docs/token-initialization.png)
 
 The preferred approach in this pilot is **pretrained transformer weights with random event-token embeddings**, which achieved the highest next-action accuracy on 1,013 held-out targets. Exact event prediction remains unresolved, with no correct top-one action-plus-SKU matches across the 267 SKU-bearing targets in any run.
 
