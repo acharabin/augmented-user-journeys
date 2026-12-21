@@ -11,32 +11,30 @@ The broader idea is to transfer capabilities from general-purpose models, includ
 
 ```mermaid
 flowchart LR
-    A["First-party retail data<br/>Search, browse, click, cart, purchase"]
-    K["Product catalog<br/>SKU and product features"]
-    E["Retail event encoder<br/>Action, metadata, elapsed time"]
-    U["Running shopper profile<br/>Uses observed events"]
-    P["General-purpose pretrained weights<br/>DistilGPT2 in this demo"]
-    T["Causal transformer<br/>Fine-tuned on retail journeys"]
-    H["Retail prediction heads<br/>Next action, time, product features"]
-    R["Catalog matching<br/>Rank existing SKUs"]
-    N["Hypothetical product metadata<br/>Feature vector and synthetic ID"]
-    G["Storefront simulator<br/>Explore predictions and record events"]
-    A --> E
-    K --> E
-    E --> U
-    E --> T
-    U --> T
-    P -. initializes .-> T
-    T --> H
-    H --> R
-    H --> N
-    K --> R
-    R --> G
-    N --> G
-    G -->|Simulated events| E
+    J["User journey<br/>Search → View → Add to cart"]
+    E["Event tokens<br/>SEARCH → CLICK → ADD_TO_CART"]
+    T["Autoregressive<br/>transformer"]
+    A["Action head<br/>What happens next?"]
+    M["Metadata head<br/>Which product? When?"]
+    J --> E --> T
+    T --> A
+    T --> M
 ```
 
+Each touchpoint becomes an event token, with metadata and journey context carried alongside it. The shared transformer predicts the next event through two heads. See the [technical architecture](docs/architecture.md) for the full model and simulator flow.
+
 The demo replaces the original text-token embeddings and vocabulary head with retail-specific inputs and outputs. The transformer updates during fine-tuning. At inference, the model sees the observed journey prefix and ranks possible next actions. The catalog then turns a predicted product representation into candidate SKUs, which a shopper can add to the simulation and inspect in the next prediction.
+
+## Evaluation design
+
+The experiment varies two independent initialization choices. The rows control how autoregressive transformer weights are initialized. The columns control whether event-token embeddings start randomly or transfer weights from a language model.
+
+| Transformer initialization ↓ / Event-token initialization → | Random token weights | Transferred token weights |
+| --- | --- | --- |
+| **Pretrained autoregressive weights** | 62.78% / 0.00% | Transition matching: 61.01% / 0.00%<br>Language initialization: 62.39% / 0.00% |
+| **Train transformer from scratch** | 60.41% / 0.00% | Transition matching: 61.70% / 0.00%<br>Language initialization: 61.60% / 0.00% |
+
+Each cell reports **next-action accuracy / exact event accuracy** after 100 training steps with the same 128-token event vocabulary. Transferred token weights can be selected by matching journey transitions to language-model next-token probabilities or by encoding descriptive event phrases. All six runs train the transformer on the same journey task. The held-out sample contains 1,013 action targets and 267 SKU-bearing events.
 
 ## Run the demo
 
@@ -88,6 +86,74 @@ The initial 200-step comparison used 5,506 extracted sessions and 4,193 catalog 
 | Trained from random initialization, same architecture | 59.43% | 1.12% | 1.8595 |
 
 DistilGPT2 initialization improved next-action accuracy by 1.48 percentage points in this run. Catalog recall was low for both models.
+
+## Transition-matched action initialization
+
+Train-split journeys provide an eight-by-eight table of observed next-action probabilities. The matcher samples three pools of eight GPT-2 IDs from the 512 most probable IDs after the end-of-text token, excluding special tokens. For each ID it takes the model's next-token distribution after a one-token prefix and normalizes it within the pool. It scores all 40,320 assignments by mean squared error, weighted by the number of outgoing journey transitions per action. Actions with no outgoing training transitions have zero weight.
+
+```powershell
+uv run --locked match_transitions.py
+uv run --locked model.py --action-init artifacts/transition-match.json --assignment matched --steps 100 --output artifacts/transition-matched.pt --metrics artifacts/transition-matched-metrics.json
+uv run --locked model.py --action-init artifacts/transition-match.json --assignment shuffled --steps 100 --output artifacts/transition-shuffled.pt --metrics artifacts/transition-shuffled-metrics.json
+uv run --locked model.py --steps 100 --output artifacts/transition-random.pt --metrics artifacts/transition-random-metrics.json
+```
+
+Open `artifacts/transition-match.html` for the observed, matched, and residual heatmaps and each row's retained probability mass. The two transfer runs initialize the action embedding table with the same eight pretrained rows from the first pool, in matched or shuffled order. The random control uses the original action initialization. The trainer uses the same pretrained backbone, metadata and shopper-profile inputs, journey split, sample order, and evaluation metrics in all three runs. Pass the same `--base` to the matcher and trainer if using a local checkpoint.
+
+In the first pool, the matched transition MSE was 0.01204 and the shuffled MSE was 0.06847. The selected token IDs retained 0.63%–1.09% of the language model's next-token probability per row before normalization.
+
+| Action initialization | Held-out action accuracy | Validation loss | Conditional SKU recall@5 |
+| --- | ---: | ---: | ---: |
+| Transition matched | 609/1,013 (60.12%) | 1.8583 | 0/267 |
+| Same tokens, shuffled | 609/1,013 (60.12%) | 1.8723 | 0/267 |
+| Random embeddings | 603/1,013 (59.53%) | 1.8629 | 0/267 |
+
+This single 100-step comparison found equal action accuracy for the two pretrained token assignments. The matched run had a slightly lower validation loss.
+
+### Language-initialized action embeddings
+
+The language experiment averages the original GPT-2 input vectors for one short phrase per action, such as “search for a product” or “complete a purchase.” The shuffled control assigns the same eight phrase vectors to different actions. Both runs use the same pretrained decoder, journey split, training settings, metadata projections, and randomly initialized prediction heads as the earlier pilot.
+
+```powershell
+uv run --locked model.py --language-init --steps 100 --output artifacts/language-matched.pt --metrics artifacts/language-matched-metrics.json
+uv run --locked model.py --language-init --assignment shuffled --steps 100 --output artifacts/language-shuffled.pt --metrics artifacts/language-shuffled-metrics.json
+```
+
+For offline use, the local checkpoint directory supplied via `--base` also needs the matching GPT-2 tokenizer files.
+
+| Action initialization, 100 steps | Held-out action accuracy | Validation loss | Conditional SKU recall@5 |
+| --- | ---: | ---: | ---: |
+| Action phrases | 608/1,013 (60.02%) | 1.8764 | 2/267 (0.75%) |
+| Same phrase vectors, shuffled | 610/1,013 (60.22%) | 1.8571 | 0/267 |
+
+The action results differ by two events. The matched phrases retrieved two eligible SKUs in the top five. This single run leaves the effect of matching phrase meanings to actions uncertain.
+
+### Recurring event vocabulary
+
+The scaled pilot builds up to 128 tokens from the training split. It reserves eight action-only fallbacks and fills the remaining slots with common action-plus-SKU, page, or query combinations observed at least five times. Timing stays continuous. An event outside the vocabulary uses its action fallback and still contributes its original metadata and shopper context. Checkpoints store the vocabulary for inference.
+
+```powershell
+uv run --locked match_event_tokens.py
+uv run --locked model.py --event-vocab artifacts/event-match.json --action-init artifacts/event-match.json --steps 100 --output artifacts/scaled-transition-matched.pt
+```
+
+Use the same `--event-vocab` in every run. Add `--assignment shuffled` to shuffle a matched initialization, use `--language-init` in place of `--action-init` for the phrase variants, and omit both flags for random event embeddings. All five use the same pretrained decoder and predict the original eight action classes and product metadata. Language phrases include the action and available structured descriptors. Coveo's hashed identifiers remain opaque.
+
+Exact enumeration is infeasible at this size. The scaled matcher uses multiple random starts and proposes two-token swaps, evaluating the same prevalence-weighted transition MSE on each swap. The JSON records the vocabulary, train-only transition counts, both assignments, and retained next-token probabilities.
+
+The experiment varies the starting transformer weights and input embeddings independently. Add `--fresh` to any of the three initialization commands to start the transformer from random weights. The phrase and transition variants still copy their selected input vectors from the original DistilGPT2 checkpoint.
+
+One transformer feeds two existing prediction heads. The action head predicts the next action, and the metadata head produces an action-conditioned vector used to rank catalog SKUs. **Action accuracy** scores all held-out targets. **Exact event accuracy** scores SKU-bearing product targets and requires both the next action and the top-ranked SKU to match. For a target with multiple SKUs, a single predicted SKU cannot match the full item set.
+
+```powershell
+uv run --locked evaluate_event_matches.py artifacts/scaled-transition-matched.pt
+```
+
+#### Scaled validation results
+
+The [evaluation grid](#evaluation-design) summarizes the six initialization runs.
+
+With a pretrained transformer, the shuffled transition control scored **61.60% / 0.00%**, and the shuffled language control scored **61.11% / 0.00%**. The best action score came from the pretrained transformer with random input embeddings. The effect of input initialization differed by backbone. No run produced an exact top-one action-plus-SKU match in this sample.
 
 ## Data and API
 

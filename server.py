@@ -74,7 +74,7 @@ class Simulator:
             self.model, self.label = restore(checkpoint)
 
     def forecast(self, events):
-        rows = encode(events, self.features)
+        rows = encode(events, self.features, self.model.vocabulary if self.model is not None else None)
         if self.model is None:
             profile = rows[-1][2] if rows else np.zeros(len(ACTIONS) + DIMS)
             counts = self.transitions[events[-1]["action"]] if events else Counter()

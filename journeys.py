@@ -66,7 +66,19 @@ def profile_step(profile, action, features):
     return profile * 0.9 + signal * 0.1
 
 
-def encode(events, products):
+def event_token(event):
+    action = event["action"]
+    if event.get("items"):
+        return (action, "sku", *sorted(event["items"]))
+    if event.get("query"):
+        query = np.asarray(event["query"], dtype="<f4")
+        return (action, "query", hashlib.sha256(query.tobytes()).hexdigest()[:16])
+    if event.get("page"):
+        return (action, "page", event["page"])
+    return (action,)
+
+
+def encode(events, products, vocabulary=None):
     profile = np.zeros(len(ACTIONS) + DIMS, dtype=np.float32)
     rows = []
     for event in events:
@@ -78,7 +90,8 @@ def encode(events, products):
         page = hashed(event.get("page", ""), PAGE_DIMS)
         group_size = math.log1p(len(event.get("items", [])))
         metadata = np.concatenate((features, time, [group_size], page), dtype=np.float32)
-        rows.append((action, metadata, profile))
+        token = action if vocabulary is None else vocabulary.get(event_token(event), action)
+        rows.append((token, metadata, profile))
     return rows
 
 
