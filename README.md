@@ -27,14 +27,21 @@ The demo replaces the original text-token embeddings and vocabulary head with re
 
 ## Evaluation design
 
-The experiment varies two independent initialization choices. The rows control how autoregressive transformer weights are initialized. The columns control whether event-token embeddings start randomly or transfer weights from a language model.
+The experiment varies event-token embeddings and autoregressive transformer weights independently. Each cell reports next-action accuracy / exact event accuracy after 100 training steps with a shared 128-token vocabulary.
 
-| Transformer initialization ↓ / Event-token initialization → | Random token weights | Transferred token weights |
-| --- | --- | --- |
-| **Pretrained autoregressive weights** | 62.78% / 0.00% | Transition matching: 61.01% / 0.00%<br>Language initialization: 62.39% / 0.00% |
-| **Train transformer from scratch** | 60.41% / 0.00% | Transition matching: 61.70% / 0.00%<br>Language initialization: 61.60% / 0.00% |
+| Event-token initialization | Pretrained DistilGPT2 | Transformer from scratch |
+| --- | ---: | ---: |
+| Random | **62.78% / 0.00%** | 60.41% / 0.00% |
+| Transition matching | 61.01% / 0.00% | 61.70% / 0.00% |
+| Language matching | 62.39% / 0.00% | 61.60% / 0.00% |
 
-Each cell reports **next-action accuracy / exact event accuracy** after 100 training steps with the same 128-token event vocabulary. Transferred token weights can be selected by matching journey transitions to language-model next-token probabilities or by encoding descriptive event phrases. All six runs train the transformer on the same journey task. The held-out sample contains 1,013 action targets and 267 SKU-bearing events.
+- **Random** initializes new journey-token embeddings from scratch.
+- **Transition matching** transfers pretrained token vectors selected by matching language-model next-token probabilities to observed journey transitions. See [transition matching](#transition-matched-action-initialization).
+- **Language matching** transfers averaged pretrained token vectors from descriptive event phrases. See [language-initialized action embeddings](#language-initialized-action-embeddings).
+
+The preferred approach in this pilot is **pretrained transformer weights with random event-token embeddings**, which achieved the highest next-action accuracy on 1,013 held-out targets. Exact event accuracy was zero across all six runs on 267 SKU-bearing events.
+
+**Next step.** Evaluate these initialization strategies on a more capable pretrained model and a dataset with richer semantic signal, such as natural-language searches, product descriptions and meaningful event metadata. The anonymized Coveo identifiers limit the information available for language matching. The eight-action transition experiment showed a Pearson correlation of 0.687 between observed and matched language-model transition probabilities in the first token pool (compared with -0.283 for the shuffled assignment, across the 64 matrix entries). This measures transition alignment on the fitted training matrix. The held-out results motivate testing whether richer semantics and stronger autoregressive representations improve both action and exact event prediction.
 
 ## Run the demo
 
